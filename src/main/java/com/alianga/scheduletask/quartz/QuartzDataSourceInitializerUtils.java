@@ -43,8 +43,8 @@ public class QuartzDataSourceInitializerUtils {
      * @param dataSource the Quartz Scheduler data source
      * @param properties the Quartz JDBC properties
      */
-    public QuartzDataSourceInitializerUtils(DataSource dataSource, QuartzJdbcProperties properties) {
-        this.initializeSchema = properties.getInitializeSchema();
+    public QuartzDataSourceInitializerUtils(DataSource dataSource, DatabaseInitializationMode properties) {
+        this.initializeSchema = properties;
         this.dataSource = dataSource;
     }
 

@@ -71,7 +71,7 @@ public class QuartzConfig implements SchedulerFactoryBeanCustomizer {
     @Bean
     public org.springframework.boot.quartz.autoconfigure.QuartzDataSourceScriptDatabaseInitializer quartzDataSourceScriptDatabaseInitializer(QuartzJdbcProperties properties) {
         QuartzDataSourceInitializerUtils
-                quartzDataSourceInitializer = new QuartzDataSourceInitializerUtils(dataSource, properties);
+                quartzDataSourceInitializer = new QuartzDataSourceInitializerUtils(dataSource, properties.getInitializeSchema());
         if (!quartzDataSourceInitializer.isFeatureEnabled()) {
             log.info("Quartz内部表已经进行了初始化，不再进行Quartz内部表初始化");
             properties.setInitializeSchema(DatabaseInitializationMode.NEVER);
