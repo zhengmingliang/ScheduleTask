@@ -1,22 +1,20 @@
 package com.alianga.scheduletask.quartz;
 
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.jdbc.EmbeddedDatabaseConnection;
+import org.springframework.boot.jdbc.init.DataSourceScriptDatabaseInitializer;
+import org.springframework.boot.sql.init.DatabaseInitializationMode;
+import top.wys.utils.IOUtils;
+import top.wys.utils.StringUtils;
+
+import javax.sql.DataSource;
+
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-
-import javax.sql.DataSource;
-
-import lombok.extern.slf4j.Slf4j;
-
-import org.springframework.boot.jdbc.EmbeddedDatabaseConnection;
-import org.springframework.boot.jdbc.init.DataSourceScriptDatabaseInitializer;
-import org.springframework.boot.quartz.autoconfigure.QuartzJdbcProperties;
-import org.springframework.boot.sql.init.DatabaseInitializationMode;
-import top.wys.utils.IOUtils;
-import top.wys.utils.StringUtils;
 
 /**
  * {@link DataSourceScriptDatabaseInitializer} for the Quartz Scheduler database. May be

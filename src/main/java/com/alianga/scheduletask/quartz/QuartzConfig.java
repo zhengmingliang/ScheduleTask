@@ -1,9 +1,11 @@
 package com.alianga.scheduletask.quartz;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.quartz.autoconfigure.QuartzDataSourceScriptDatabaseInitializer;
-import org.springframework.boot.quartz.autoconfigure.QuartzJdbcProperties;
-import org.springframework.boot.quartz.autoconfigure.SchedulerFactoryBeanCustomizer;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.quartz.QuartzDataSource;
+import org.springframework.boot.autoconfigure.quartz.QuartzDataSourceScriptDatabaseInitializer;
+import org.springframework.boot.autoconfigure.quartz.QuartzProperties;
+import org.springframework.boot.autoconfigure.quartz.SchedulerFactoryBeanCustomizer;
 import org.springframework.boot.sql.init.DatabaseInitializationMode;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -69,15 +71,25 @@ public class QuartzConfig implements SchedulerFactoryBeanCustomizer {
     }
 
     @Bean
-    public org.springframework.boot.quartz.autoconfigure.QuartzDataSourceScriptDatabaseInitializer quartzDataSourceScriptDatabaseInitializer(QuartzJdbcProperties properties) {
+    public QuartzDataSourceScriptDatabaseInitializer quartzDataSourceScriptDatabaseInitializer(
+            DataSource dataSource, @QuartzDataSource ObjectProvider<DataSource> quartzDataSource,
+            QuartzProperties properties) {
+        DataSource dataSourceToUse = getDataSource(dataSource, quartzDataSource);
+        QuartzProperties.Jdbc jdbc = properties.getJdbc();
         QuartzDataSourceInitializerUtils
-                quartzDataSourceInitializer = new QuartzDataSourceInitializerUtils(dataSource, properties.getInitializeSchema());
+                quartzDataSourceInitializer = new QuartzDataSourceInitializerUtils(dataSource,
+                jdbc.getInitializeSchema());
         if (!quartzDataSourceInitializer.isFeatureEnabled()) {
             log.info("Quartz内部表已经进行了初始化，不再进行Quartz内部表初始化");
-            properties.setInitializeSchema(DatabaseInitializationMode.NEVER);
+            jdbc.setInitializeSchema(DatabaseInitializationMode.NEVER);
         } else {
-            properties.setInitializeSchema(DatabaseInitializationMode.ALWAYS);
+            jdbc.setInitializeSchema(DatabaseInitializationMode.ALWAYS);
         }
-        return new QuartzDataSourceScriptDatabaseInitializer (dataSource, properties);
+        return new QuartzDataSourceScriptDatabaseInitializer (dataSourceToUse, properties);
+    }
+
+    private DataSource getDataSource(DataSource dataSource, ObjectProvider<DataSource> quartzDataSource) {
+        DataSource dataSourceIfAvailable = quartzDataSource.getIfAvailable();
+        return (dataSourceIfAvailable != null) ? dataSourceIfAvailable : dataSource;
     }
 }
