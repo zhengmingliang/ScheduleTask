@@ -1,0 +1,229 @@
+spring:
+  main:
+    allow-bean-definition-overriding: true
+  devtools:
+    restart:
+      enabled: false
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+   # properties:
+   #   hibernate:
+   #     dialect: com.dtsz.scheduletask.config.DmDialect
+  #---------------数据库配置---------------
+  datasource:
+    # 驱动类，不同版本可能不一样
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER-CLASS-NAME:com.mysql.cj.jdbc.Driver}
+    # 地址
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3308/quartz_job?characterEncoding=utf-8&serverTimezone=GMT%2B8&connectTimeout=1800000&socketTimeout=1800000}
+    # 用户名
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    # 密码
+    password: ${SPRING_DATASOURCE_PASSWORD:mingliang}
+    # 连接池配置
+    druid:
+      # 初始化连接池连接数量
+      initial-size: 5
+      # 最小连接数量
+      min-idle: 5
+      # 最大连接池数量
+      max-active: 20
+      # 配置获取练级等待超时时间
+      max-wait: 60000
+      # 配置间隔多久进行一次检测时间，检测时需要关闭空闲时间，单位为毫秒
+      time-between-eviction-runs-millis: 60000
+      # 配置连接池最小生存时间
+      min-evictable-idle-time-millis: 30000
+      validation-query: SELECT 1 FROM DUAL
+      test-while-idle: true
+      test-on-borrow: true
+      test-on-return: false
+      # 是否缓存preparedStatement，也就是PSCache  官方建议MySQL下建议关闭   个人建议如果想用SQL防火墙 建议打开
+      pool-prepared-statements: true
+      max-pool-prepared-statement-per-connection-size: 20
+      # 配置监控统计拦截的filters，去掉后监控界面sql无法统计，'wall'用于防火墙
+      filter:
+        stat:
+          merge-sql: true
+          slow-sql-millis: 5000
+      # 基础监控配置
+      web-stat-filter:
+        enabled: true
+        url-pattern: /*
+        # 设置不统计哪些URL
+        exclusions: "*.js,*.gif,*.jpg,*.png,*.css,*.ico,/druid/*"
+        session-stat-enable: true
+        session-stat-max-count: 100
+      stat-view-servlet:
+        enabled: true
+        url-pattern: /druid/*
+        reset-enable: true
+        # 设置监控页面的登录名和密码
+        login-username: admin
+        login-password: admin
+  #---------------redis配置---------------
+  redis:
+    # 数据库
+    database: 0
+    # 地址
+    host: ${SPRING_REDIS_HOST:127.0.0.1}
+    # 端口
+    port: ${SPRING_REDIS_PORT:6379}
+    # 密码
+    #    password: 123456
+    lettuce:
+      pool:
+        # 连接池中的最大连接数
+        max-active: 20
+        # 连接池中的最大等待连接
+        max-idle: 20
+        # 连接池最大阻塞等待时间   （-1为无限制）
+        max-wait: -1
+        # 连接池中的最小空闲连接
+        min-idle: 5
+  ###############################################################################
+  #----------------------- 页面相关配置------------------------------------#
+  ###############################################################################
+  thymeleaf:
+    suffix: .html
+    prefix: classpath:/templates/
+    mode: HTML5
+    cache: false
+    encoding: UTF-8
+  mvc:
+    static-path-pattern: /static/**
+###############################################################################
+#----------------------- tk.mybatis配置------------------------------------#
+###############################################################################
+mapper:
+  #设置 insert 和 update 中，字符串类型!=""才插入/更新,默认false
+  not-empty: false
+  identity: MYSQL
+
+mybatis:
+#  configuration:
+#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+###############################################################################
+#----------------------- PageHelper分页插件------------------------------------#
+###############################################################################
+pagehelper:
+  auto-dialect: true
+  close-conn: true
+  offset-as-page-num: true
+  page-size-zero: true
+  reasonable: false
+  params: pageNum=pageNo
+interceptor:
+  login:
+    path-patterns:
+      - /**
+      - /rpc/**
+      - /user/*/home
+    exclude-path-patterns:
+      - /rpc/updateScheduleResult
+      - /rpc/queryTasks
+      - /rpc/initScheduleRecord
+      - /rpc/addTaskRecords
+      - /hessian/**
+      - /swagger/**
+      - /api-docs
+      - /druid/*
+      - /static/**
+      - /chat/**
+
+########################################################################################
+#----------------------------原旧系统参数配置---------------------------------------------#
+########################################################################################
+# 是否打印接口耗时日志
+isDebug: false
+# schedule file name
+EXPORT_SCHEDULE_NAME: \u8c03\u5ea6\u4efb\u52a1\u8ba1\u5212
+# the path for server export schedlue file first
+EXPORT_SCHEDULE_PATH: D:/
+# the path for importing schedlue files
+IMPORT_SCHEDULE_PATH: D:/Schedule_upload/
+
+#---------------log配置---------------
+#logging:
+#  config: classpath:Logback.xml
+#----------------资源服务器配置（一般不用修改）----------------
+com:
+  dtsz:
+    next:
+      security:
+        # 是否允许Iframe
+        allowIframe: true
+        # 是否允许跨域
+        allow-cors: true
+        # 没有经过Token验证，直接跳过的URL
+        allow-anonymous:
+          - /user/login
+          - /user/logins
+          - /user/*/home
+          - /schedule/tree1
+          - /calendar/*
+          - /record/task
+          - /record/task/**
+          - /rpc/addTaskRecords
+          - /static/**
+          - /webSocket
+          - /rpc/getRemoteData
+          - /rpc/updateScheduleResult
+          - /rpc/queryTasks
+          - /rpc/initScheduleRecord
+          - /user/reportssoLogin
+          - /init/**
+          - /scheduleCheckHealthy/**
+security:
+  oauth2:
+    resource:
+      jwt:
+        key-uri: http://icell-user:10002/sso/oauth/token_key
+    client:
+      client-id: nordrassil
+      client-secret: nordrassil
+      access-token-uri: http://icell-user:10002/sso/oauth/token
+      grant-type: client_credentials
+      access-token-validity-seconds: 36000
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+#----------------各个微服务地址（一般不用修改）----------------
+icell:
+  sso: http://icell-user:10002/sso
+  manager: http://icell-manager:9040/manager
+  collection: http://icell-collection:9030/collection
+  etl: http://icell-datatools:9060/etl
+  scheduletask: http://icell-schedule:9080/ScheduleTask
+  schedule-client:
+    clients:
+      - service-name: report
+        description: 报表平台
+        managementUrl: http://manager/manager
+        jobUrl: http://etl/etl/ETLJobAction
+        if-default: true
+      - service-name: flow
+        description: 工作流
+        managementUrl: http://flow
+      - service-name: indicator
+        description: 指标系统
+        managementUrl: http://indicator/indicator
+        jobUrl: http://indicator/indicator
+    enable: true
+  feign:
+    sso: icell-user/sso
+    subject-data-service: icell-data-set/subject-data
+    etl: icell-datatools/etl
+    manager: icell-manager/manager
+    collection: icell-collection/collection
+  system:
+    tenant:
+      # 启用租户
+      enable: true
+    application:
+      # 启用应用
+      enable: false

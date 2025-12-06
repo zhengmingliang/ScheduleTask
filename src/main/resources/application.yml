@@ -1,0 +1,11 @@
+spring:
+  application:
+      name: schedule-task
+  quartz:
+    job-store-type: jdbc
+    jdbc:
+      initialize-schema: embedded
+  profiles:
+    active: mysql
+logging:
+  config: classpath:Logback.xml
