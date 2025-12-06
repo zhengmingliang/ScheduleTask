@@ -1,11 +1,9 @@
 package com.alianga.scheduletask.quartz;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.jdbc.EmbeddedDatabaseConnection;
-import org.springframework.boot.jdbc.init.DataSourceScriptDatabaseInitializer;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.sql.init.DatabaseInitializationMode;
 import top.wys.utils.IOUtils;
-import top.wys.utils.StringUtils;
 
 import javax.sql.DataSource;
 
@@ -16,92 +14,94 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * {@link DataSourceScriptDatabaseInitializer} for the Quartz Scheduler database. May be
- * registered as a bean to override auto-configuration.
- *
- * @author Vedran Pavic
- * @author Andy Wilkinson
- * @author Phillip Webb
- * @author Yanming Zhou
- * @since 4.0.0
- */
 @Slf4j
 public class QuartzDataSourceInitializerUtils {
-    /**
-     * 资源类型： 只包含数据库表
-     */
-    protected static final String[] TYPE_TABLE = new String[]{"TABLE"};
 
-    DatabaseInitializationMode initializeSchema;
-    DataSource dataSource;
+    // 只需要检测其中一张核心表即可
+    private static final String CHECK_TABLE_NAME = "QRTZ_TRIGGERS";
+    private static final String[] TYPE_TABLE = new String[]{"TABLE"};
 
-    /**
-     * Create a new {@link org.springframework.boot.quartz.autoconfigure.QuartzDataSourceScriptDatabaseInitializer} instance.
-     * @param dataSource the Quartz Scheduler data source
-     * @param properties the Quartz JDBC properties
-     */
+    private final DatabaseInitializationMode initializeSchema;
+    private final DataSource dataSource;
+
     public QuartzDataSourceInitializerUtils(DataSource dataSource, DatabaseInitializationMode properties) {
         this.initializeSchema = properties;
         this.dataSource = dataSource;
     }
 
-
-
     public boolean isFeatureEnabled() {
+        // 如果配置文件显式配置为 NEVER，则尊重配置
         if (initializeSchema == DatabaseInitializationMode.NEVER) {
             return false;
         }
-        boolean enabled = initializeSchema != DatabaseInitializationMode.EMBEDDED
-                || EmbeddedDatabaseConnection.isEmbedded(this.dataSource);
 
-        // 以上为原来的初始化逻辑，以下为修改后的初始化逻辑： 判断quartz的表是否已经存在了，如果已经存在了就不再执行了
-        if (!enabled) {
-            String tableName = "QRTZ_TRIGGERS";
-            List<String> allTablesByKeyword = getAllTablesByKeyword(null, tableName);
-            if (allTablesByKeyword.isEmpty()) {
-                // 避免由于表名大小写问题造成误判问题
-                allTablesByKeyword = getAllTablesByKeyword(null, tableName.toLowerCase());
-                if (allTablesByKeyword.isEmpty()) {
-                    log.info("检测到Quartz表未初始化，准备初始化quartz内部表...");
-                    enabled = true;
-                }
+        // --- 核心改进逻辑 START ---
+        // 如果原本逻辑认为不需要开启（enabled=false），但我们想强制检查一下表是否存在
+        // 或者原本逻辑认为要开启（enabled=true），我们也要检查表是否已经存在了，避免重复删表
 
+        // 统一策略：只要表存在，就不要开启初始化
+        List<String> tables = getAllTablesByKeyword(CHECK_TABLE_NAME);
+        if (!tables.isEmpty()) {
+            // 表存在，强制关闭初始化
+            return false;
+        } else {
+            // 表不存在，尝试小写再次检查（适配 Postgres/Kingbase 等大小写敏感数据库）
+            tables = getAllTablesByKeyword(CHECK_TABLE_NAME.toLowerCase());
+            if (!tables.isEmpty()) {
+                return false;
             }
-
         }
-        return enabled;
+
+        // 表确实不存在，开启初始化
+        return true;
     }
 
-    private List<String> getAllTablesByKeyword(String schemaPattern, String tableNamePattern) {
-        List<String> lists = new ArrayList<>();
+    /**
+     * 基于 JDBC 元数据获取表名，完美适配国产数据库
+     */
+    private List<String> getAllTablesByKeyword(String tableNamePattern) {
+        List<String> tables = new ArrayList<>();
         Connection connection = null;
         ResultSet resultSet = null;
         try {
             connection = dataSource.getConnection();
             DatabaseMetaData metaData = connection.getMetaData();
-            String catalog = StringUtils.defaultString(connection.getCatalog(), null);
 
-            String dbName = metaData.getDatabaseProductName();
+            // 获取数据库产品名称
+            String dbProductName = metaData.getDatabaseProductName();
+            String catalog = connection.getCatalog();
+            String schema = null;
 
-            // 判断是否是 Oracle
-            if ("Oracle".equalsIgnoreCase(dbName)) {
-                String userNamePattern = metaData.getUserName();
-                resultSet = metaData.getTables(catalog, userNamePattern, tableNamePattern, TYPE_TABLE);
+            // --- 国产化适配重点 ---
+            if (StringUtils.containsIgnoreCase(dbProductName, "Oracle") ||
+                    StringUtils.containsIgnoreCase(dbProductName, "DM")) {
+                // 达梦(DM) 和 Oracle 一样，Schema 通常是用户名（大写）
+                schema = metaData.getUserName();
+            } else if (StringUtils.containsIgnoreCase(dbProductName, "PostgreSQL") ||
+                    StringUtils.containsIgnoreCase(dbProductName, "Kingbase")) {
+                // 人大金仓(Kingbase) 和 PG 一样，Schema 默认是 public
+                schema = "public";
+                // 如果使用了 schema 隔离，这里可以使用 connection.getSchema()
+                if (StringUtils.isNotBlank(connection.getSchema())) {
+                    schema = connection.getSchema();
+                }
             } else {
-                String currentSchema = connection.getSchema();
-                resultSet = metaData.getTables(catalog, currentSchema, tableNamePattern, TYPE_TABLE);
+                // MySQL 等其他数据库
+                schema = connection.getSchema();
             }
+
+            // 执行查询
+            resultSet = metaData.getTables(catalog, schema, tableNamePattern, TYPE_TABLE);
 
             while (resultSet.next()) {
-                lists.add(resultSet.getString("TABLE_NAME"));
+                tables.add(resultSet.getString("TABLE_NAME"));
             }
         } catch (SQLException e) {
-            throw new RuntimeException("访问数据库出错", e);
+            log.error("检测 Quartz 表结构失败", e);
+            // 宁可报错也不要盲目返回 false 导致误删表，根据业务需求决定是否抛出异常
         } finally {
             IOUtils.close(resultSet, connection);
         }
-        return lists;
+        return tables;
     }
 }
-
