@@ -1,7 +1,6 @@
 package com.alianga.scheduletask.service;
 
 import com.alianga.scheduletask.job.DynamicJob;
-import jakarta.annotation.Resource;
 import org.quartz.CronScheduleBuilder;
 import org.quartz.CronTrigger;
 import org.quartz.JobBuilder;
@@ -11,6 +10,8 @@ import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
 import org.quartz.TriggerBuilder;
 import org.springframework.stereotype.Service;
+
+import javax.annotation.Resource;
 
 
 @Service

@@ -1,22 +1,21 @@
 package com.alianga.scheduletask.quartz;
 
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.jdbc.DataSourceInitializationMode;
+import org.springframework.boot.jdbc.EmbeddedDatabaseConnection;
+import org.springframework.boot.jdbc.init.DataSourceScriptDatabaseInitializer;
+import org.springframework.boot.sql.init.DatabaseInitializationMode;
+import top.wys.utils.IOUtils;
+import top.wys.utils.StringUtils;
+
+import javax.sql.DataSource;
+
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-
-import javax.sql.DataSource;
-
-import lombok.extern.slf4j.Slf4j;
-
-import org.springframework.boot.jdbc.EmbeddedDatabaseConnection;
-import org.springframework.boot.jdbc.init.DataSourceScriptDatabaseInitializer;
-import org.springframework.boot.quartz.autoconfigure.QuartzJdbcProperties;
-import org.springframework.boot.sql.init.DatabaseInitializationMode;
-import top.wys.utils.IOUtils;
-import top.wys.utils.StringUtils;
 
 /**
  * {@link DataSourceScriptDatabaseInitializer} for the Quartz Scheduler database. May be
@@ -35,26 +34,27 @@ public class QuartzDataSourceInitializerUtils {
      */
     protected static final String[] TYPE_TABLE = new String[]{"TABLE"};
 
-    DatabaseInitializationMode initializeSchema;
+    DataSourceInitializationMode mode;
     DataSource dataSource;
 
     /**
-     * Create a new {@link org.springframework.boot.quartz.autoconfigure.QuartzDataSourceScriptDatabaseInitializer} instance.
+     * Quartz 数据源初始化工具
+     *
      * @param dataSource the Quartz Scheduler data source
-     * @param properties the Quartz JDBC properties
+     * @param mode       模式
      */
-    public QuartzDataSourceInitializerUtils(DataSource dataSource, QuartzJdbcProperties properties) {
-        this.initializeSchema = properties.getInitializeSchema();
+    public QuartzDataSourceInitializerUtils(DataSource dataSource, DataSourceInitializationMode mode) {
+        this.mode = mode;
         this.dataSource = dataSource;
     }
 
 
 
     public boolean isFeatureEnabled() {
-        if (initializeSchema == DatabaseInitializationMode.NEVER) {
+        if (mode == DataSourceInitializationMode.NEVER) {
             return false;
         }
-        boolean enabled = initializeSchema != DatabaseInitializationMode.EMBEDDED
+        boolean enabled = mode != DataSourceInitializationMode.EMBEDDED
                 || EmbeddedDatabaseConnection.isEmbedded(this.dataSource);
 
         // 以上为原来的初始化逻辑，以下为修改后的初始化逻辑： 判断quartz的表是否已经存在了，如果已经存在了就不再执行了
